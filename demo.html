@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PixelForge Demo</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #1a1a2e;
+      color: #e0e0e0;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      padding: 32px 24px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+    header h1 {
+      font-size: 2.4rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #e94560, #0f3460, #533483);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: 2px;
+    }
+    header p {
+      margin-top: 8px;
+      color: #888;
+      font-size: 0.95rem;
+    }
+
+    /* ── Section labels ─────────────────────────────── */
+    .section-label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: #533483;
+      margin: 32px 0 12px;
+      padding-left: 4px;
+      border-left: 3px solid #533483;
+      padding-left: 10px;
+    }
+
+    /* ── Grid ───────────────────────────────────────── */
+    .grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      justify-content: flex-start;
+    }
+
+    /* ── Sprite card ────────────────────────────────── */
+    .card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: #16213e;
+      border: 1px solid #0f3460;
+      border-radius: 10px;
+      padding: 14px 12px 10px;
+      gap: 10px;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+    .card:hover {
+      transform: translateY(-3px);
+      border-color: #533483;
+    }
+    .card canvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      display: block;
+      border-radius: 4px;
+    }
+    .card .label {
+      font-size: 0.68rem;
+      color: #aaa;
+      text-align: center;
+      line-height: 1.4;
+      max-width: 100px;
+    }
+    .card .label strong {
+      display: block;
+      color: #e0e0e0;
+      font-size: 0.75rem;
+      margin-bottom: 2px;
+    }
+
+    /* ── Animation section ──────────────────────────── */
+    #anim-section {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    #anim-controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    #anim-controls button {
+      background: #0f3460;
+      color: #e0e0e0;
+      border: 1px solid #533483;
+      border-radius: 6px;
+      padding: 6px 16px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    #anim-controls button:hover { background: #533483; }
+    #anim-controls button.active {
+      background: #533483;
+      border-color: #e94560;
+    }
+    #anim-status {
+      font-size: 0.75rem;
+      color: #666;
+    }
+
+    /* walking character card gets a slightly bigger frame */
+    #walk-card {
+      min-width: 100px;
+    }
+    #walk-canvas {
+      width: 96px;
+      height: 96px;
+    }
+
+    footer {
+      margin-top: 56px;
+      text-align: center;
+      font-size: 0.72rem;
+      color: #444;
+    }
+    footer a { color: #533483; text-decoration: none; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>⚔️ PixelForge</h1>
+    <p>Procedural pixel-art sprites — no image files, pure JSON</p>
+  </header>
+
+  <!-- ── ANIMATION SECTION ───────────────────────────── -->
+  <div class="section-label">Live Animation — Humanoid Walk Cycle</div>
+  <div id="anim-section">
+    <div id="anim-controls">
+      <div class="card" id="walk-card">
+        <canvas id="walk-canvas" width="64" height="64"></canvas>
+        <div class="label"><strong>humanoid</strong>walk1/walk2 @5fps</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button id="btn-walk"  class="active" onclick="setAnimState('walk')">Walk</button>
+        <button id="btn-idle"              onclick="setAnimState('idle')">Idle</button>
+        <button id="btn-atk"               onclick="setAnimState('attack')">Attack</button>
+        <div id="anim-status">state: walk — frame: walk1</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── CHARACTERS ──────────────────────────────────── -->
+  <div class="section-label">Characters</div>
+  <div class="grid" id="grid-chars"></div>
+
+  <!-- ── ANIMALS ─────────────────────────────────────── -->
+  <div class="section-label">Animals</div>
+  <div class="grid" id="grid-animals"></div>
+
+  <!-- ── ITEMS ───────────────────────────────────────── -->
+  <div class="section-label">Items</div>
+  <div class="grid" id="grid-items"></div>
+
+  <!-- ── TILES & ICONS ───────────────────────────────── -->
+  <div class="section-label">Tiles &amp; Icons</div>
+  <div class="grid" id="grid-tiles"></div>
+
+  <!-- ── ENVIRONMENT ─────────────────────────────────── -->
+  <div class="section-label">Environment</div>
+  <div class="grid" id="grid-env"></div>
+
+  <footer>
+    <p>PixelForge by <a href="https://github.com/KodoRe">KodoRe</a> — MIT License —
+       <a href="https://github.com/KodoRe/pixel-forge">GitHub</a></p>
+  </footer>
+
+  <!-- PixelForge engine (expected in same directory) -->
+  <script src="pixel-forge.js"></script>
+
+  <script>
+  /* ══════════════════════════════════════════════════════════
+     FALLBACK RENDERER
+     When pixel-forge.js is absent (demo viewed standalone),
+     we draw convincing placeholder sprites using Canvas 2D so
+     the page is always visually complete.
+  ═══════════════════════════════════════════════════════════ */
+
+  const PALETTES = {
+    retro:    ['#000000','#ffffff','#e94560','#f39c12','#2ecc71','#3498db','#9b59b6','#1abc9c'],
+    fantasy:  ['#000000','#f5cba7','#e74c3c','#8e44ad','#2c3e50','#27ae60','#d4ac0d','#5d6d7e'],
+    cyberpunk:['#000000','#00ffff','#ff00ff','#ffff00','#0a0a0a','#1a1a2e','#e94560','#533483'],
+    pastel:   ['#000000','#fce4ec','#f8bbd0','#e1bee7','#c5cae9','#b3e5fc','#b2dfdb','#f9fbe7'],
+  };
+
+  function getPalette(name) {
+    if (Array.isArray(name)) return name;
+    return PALETTES[name] || PALETTES.retro;
+  }
+
+  // Seeded LCG random
+  function rng(seed) {
+    let s = seed >>> 0;
+    return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 0xFFFFFFFF; };
+  }
+
+  /* ── Fallback draw functions ─────────────────────────── */
+
+  function drawBlob(ctx, seed, palette, size) {
+    const r = rng(seed);
+    const pal = getPalette(palette);
+    const mid = Math.floor(size / 2);
+    const radius = Math.floor(size * 0.35 + r() * size * 0.1);
+    ctx.fillStyle = pal[1 + Math.floor(r() * (pal.length - 1))];
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2;
+      const jitter = radius * (0.7 + r() * 0.5);
+      const x = mid + Math.cos(angle) * jitter;
+      const y = mid + Math.sin(angle) * jitter;
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+    // eyes
+    const eyeColor = pal[2] || '#e94560';
+    const ey = mid - 2;
+    [[mid - 3, ey],[mid + 3, ey]].forEach(([ex, ey2]) => {
+      ctx.fillStyle = eyeColor;
+      ctx.fillRect(ex - 1, ey2 - 1, 3, 3);
+    });
+  }
+
+  function drawHumanoid(ctx, seed, palette, size, state) {
+    const r = rng(seed + (state === 'walk1' ? 1000 : state === 'walk2' ? 2000 : state === 'attack' ? 3000 : 0));
+    const pal = getPalette(palette);
+    const px = (x, y, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, 1, 1); };
+    const s = size / 16; // scale factor
+
+    const skin   = pal[1] || '#f5cba7';
+    const hair   = pal[2 + Math.floor(r() * 3)] || '#e74c3c';
+    const armor  = pal[5 + Math.floor(r() * 2)] || '#3498db';
+    const boot   = pal[7] || '#5d6d7e';
+
+    // Draw at 16×16 logical resolution, scaled
+    const draw = (x, y, w, h, c) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(Math.round(x*s), Math.round(y*s), Math.round(w*s), Math.round(h*s));
+    };
+
+    const legOff = state === 'walk1' ? 1 : state === 'walk2' ? -1 : 0;
+    const armAng = state === 'attack' ? -3 : 0;
+
+    // head
+    draw(5, 1, 6, 5, skin);
+    draw(5, 1, 6, 2, hair);
+    // eyes
+    draw(6, 3, 1, 1, '#111');
+    draw(9, 3, 1, 1, '#111');
+    // body
+    draw(4, 6, 8, 5, armor);
+    // arms
+    draw(2, 6+armAng, 2, 4, skin);
+    draw(12, 6-armAng, 2, 4, skin);
+    // legs
+    draw(5, 11, 2, 4+legOff, armor);
+    draw(9, 11, 2, 4-legOff, armor);
+    // boots
+    draw(4, 14+legOff, 3, 2, boot);
+    draw(9, 14-legOff, 3, 2, boot);
+  }
+
+  function drawAnimal(ctx, seed, palette, size, variant) {
+    const r = rng(seed);
+    const pal = getPalette(palette);
+    const s = size / 16;
+    const draw = (x, y, w, h, c) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(Math.round(x*s), Math.round(y*s), Math.round(w*s), Math.round(h*s));
+    };
+    const fur = pal[1 + Math.floor(r() * (pal.length - 1))] || '#f39c12';
+    const accent = pal[2 + Math.floor(r() * (pal.length - 2))] || '#e74c3c';
+
+    if (variant === 'bird') {
+      // body
+      draw(5, 6, 6, 5, fur);
+      // head
+      draw(6, 3, 5, 4, fur);
+      // beak
+      draw(11, 4, 2, 2, '#f39c12');
+      // eye
+      draw(9, 4, 1, 1, '#111');
+      // wings
+      draw(2, 7, 4, 3, accent);
+      draw(10, 7, 4, 3, accent);
+      // tail
+      draw(4, 10, 2, 3, accent);
+      // feet
+      draw(7, 11, 1, 2, '#f39c12');
+      draw(9, 11, 1, 2, '#f39c12');
+    } else {
+      // cat (default)
+      // body
+      draw(3, 7, 10, 6, fur);
+      // head
+      draw(4, 3, 8, 6, fur);
+      // ears
+      draw(4, 1, 2, 3, fur);
+      draw(10, 1, 2, 3, fur);
+      // inner ear
+      draw(4, 1, 1, 2, accent);
+      draw(11, 1, 1, 2, accent);
+      // eyes
+      draw(6, 5, 1, 2, '#2ecc71');
+      draw(9, 5, 1, 2, '#2ecc71');
+      // nose
+      draw(7, 7, 2, 1, accent);
+      // tail
+      draw(12, 8, 2, 5, fur);
+      draw(13, 7, 1, 2, fur);
+      // legs
+      draw(4, 13, 2, 3, fur);
+      draw(10, 13, 2, 3, fur);
+    }
+  }
+
+  function drawItem(ctx, seed, palette, size, variant) {
+    const r = rng(seed);
+    const pal = getPalette(palette);
+    const s = size / 16;
+    const draw = (x, y, w, h, c) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(Math.round(x*s), Math.round(y*s), Math.round(w*s), Math.round(h*s));
+    };
+
+    if (variant === 'sword') {
+      const blade = pal[1] || '#bdc3c7';
+      const guard = pal[3] || '#f39c12';
+      const grip  = pal[7] || '#5d6d7e';
+      draw(7, 1, 2, 8, blade);  // blade
+      draw(7, 1, 2, 1, '#fff'); // tip shine
+      draw(5, 9, 6, 2, guard);  // guard
+      draw(7, 11, 2, 4, grip);  // grip
+    } else if (variant === 'coin') {
+      const gold = pal[3] || '#f39c12';
+      const edge = pal[2] || '#e67e22';
+      draw(5, 3, 6, 10, gold);
+      draw(4, 4, 1, 8, gold);
+      draw(11, 4, 1, 8, gold);
+      draw(5, 3, 6, 1, gold);
+      draw(5, 12, 6, 1, gold);
+      draw(7, 5, 2, 6, edge); // shine
+    } else if (variant === 'heart') {
+      const red = pal[2] || '#e74c3c';
+      const hi  = '#ff8888';
+      // heart shape
+      [[4,4,3,3],[9,4,3,3],[3,7,10,3],[4,10,8,2],[5,12,6,2],[6,14,4,1],[7,15,2,1]].forEach(([x,y,w,h]) => draw(x,y,w,h,red));
+      draw(5, 5, 1, 1, hi);
+    } else {
+      // generic box item
+      const c = pal[1 + Math.floor(r() * (pal.length - 1))] || '#9b59b6';
+      draw(4, 4, 8, 8, c);
+      draw(4, 4, 8, 1, '#fff');
+      draw(4, 4, 1, 8, '#fff');
+    }
+  }
+
+  function drawTile(ctx, seed, palette, size, variant) {
+    const r = rng(seed);
+    const pal = getPalette(palette);
+    const n = size;
+    const imageData = ctx.createImageData(n, n);
+    const data = imageData.data;
+
+    const hexToRGB = h => {
+      const v = parseInt(h.replace('#',''), 16);
+      return [(v>>16)&255,(v>>8)&255,v&255];
+    };
+
+    let baseColors;
+    if (variant === 'grass') {
+      baseColors = [pal[5]||'#2ecc71', pal[4]||'#27ae60', pal[6]||'#1abc9c'];
+    } else if (variant === 'stone') {
+      baseColors = [pal[7]||'#7f8c8d', '#95a5a6', '#6c7a89'];
+    } else if (variant === 'water') {
+      baseColors = [pal[3]||'#3498db', '#2980b9', '#1a5276'];
+    } else {
+      baseColors = [pal[1]||'#bdc3c7', pal[2]||'#ecf0f1', '#a0aab4'];
+    }
+
+    for (let i = 0; i < n * n; i++) {
+      const noiseVal = r();
+      const col = hexToRGB(baseColors[Math.floor(noiseVal * baseColors.length)]);
+      const brightness = 0.85 + noiseVal * 0.3;
+      data[i * 4]     = Math.min(255, col[0] * brightness);
+      data[i * 4 + 1] = Math.min(255, col[1] * brightness);
+      data[i * 4 + 2] = Math.min(255, col[2] * brightness);
+      data[i * 4 + 3] = 255;
+    }
+
+    // water: add shimmer lines
+    if (variant === 'water') {
+      for (let y = 2; y < n; y += 4) {
+        for (let x = 0; x < n; x++) {
+          const idx = (y * n + x) * 4;
+          data[idx] = Math.min(255, data[idx] + 40);
+          data[idx+1] = Math.min(255, data[idx+1] + 40);
+          data[idx+2] = Math.min(255, data[idx+2] + 60);
+        }
+      }
+    }
+
+    ctx.putImageData(imageData, 0, 0);
+  }
+
+  function drawIcon(ctx, seed, palette, size, variant) {
+    const pal = getPalette(palette);
+    const s = size / 16;
+    const draw = (x, y, w, h, c) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(Math.round(x*s), Math.round(y*s), Math.round(w*s), Math.round(h*s));
+    };
+
+    if (variant === 'star') {
+      const gold = pal[3] || '#f39c12';
+      // star approximation with pixel blocks
+      [[7,2,2,3],[5,5,6,2],[3,7,10,4],[4,5,3,2],[9,5,3,2],[5,11,6,2],[4,12,2,2],[10,12,2,2]].forEach(([x,y,w,h]) => draw(x,y,w,h,gold));
+    } else {
+      // heart (icon version, smaller)
+      const red = pal[2] || '#e74c3c';
+      [[4,5,3,2],[9,5,3,2],[3,7,10,3],[4,10,8,2],[5,12,6,1],[6,13,4,1],[7,14,2,1]].forEach(([x,y,w,h]) => draw(x,y,w,h,red));
+    }
+  }
+
+  function drawTree(ctx, seed, palette, size, variant) {
+    const r = rng(seed);
+    const pal = getPalette(palette);
+    const s = size / 16;
+    const draw = (x, y, w, h, c) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(Math.round(x*s), Math.round(y*s), Math.round(w*s), Math.round(h*s));
+    };
+    const trunk = pal[7] || '#7f5a2e';
+    const leaf  = pal[5] || '#27ae60';
+    const leafDark = pal[4] || '#219a52';
+
+    if (variant === 'pine') {
+      draw(7, 1, 2, 2, leaf);
+      draw(6, 3, 4, 2, leaf);
+      draw(5, 5, 6, 2, leaf);
+      draw(4, 7, 8, 2, leafDark);
+      draw(3, 9, 10, 3, leafDark);
+      draw(6, 12, 4, 4, trunk);
+    } else {
+      // oak
+      draw(4, 2, 8, 7, leaf);
+      draw(3, 5, 10, 4, leafDark);
+      draw(5, 2, 6, 2, leafDark);
+      draw(2, 6, 12, 3, leaf);
+      draw(6, 9, 4, 7, trunk);
+    }
+  }
+
+  function drawBuilding(ctx, seed, palette, size, variant) {
+    const r = rng(seed);
+    const pal = getPalette(palette);
+    const s = size / 16;
+    const draw = (x, y, w, h, c) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(Math.round(x*s), Math.round(y*s), Math.round(w*s), Math.round(h*s));
+    };
+    const wall  = pal[1] || '#ecf0f1';
+    const roof  = pal[2] || '#e74c3c';
+    const win   = pal[3] || '#f39c12';
+    const door  = pal[7] || '#7f5a2e';
+
+    if (variant === 'tower') {
+      draw(5, 1, 6, 2, roof);   // battlements
+      draw(5, 1, 1, 2, wall);
+      draw(8, 1, 1, 2, wall);
+      draw(11, 1, 1, 2, wall);
+      draw(4, 3, 8, 12, wall);
+      draw(6, 6, 2, 2, win);
+      draw(9, 6, 2, 2, win);
+      draw(7, 12, 3, 3, door);
+    } else {
+      // house
+      // roof (triangle via steps)
+      draw(7, 1, 2, 2, roof);
+      draw(5, 3, 6, 2, roof);
+      draw(3, 5, 10, 2, roof);
+      // walls
+      draw(2, 7, 12, 9, wall);
+      // windows
+      draw(3, 8, 3, 3, win);
+      draw(10, 8, 3, 3, win);
+      // door
+      draw(6, 12, 4, 4, door);
+    }
+  }
+
+  /* ── Unified fallback generate() ─────────────────── */
+  function fallbackGenerate(spec, canvas) {
+    const {
+      type = 'blob', variant = '', seed = 0,
+      palette = 'retro', res = 16, scale = 1, state = 'idle'
+    } = spec;
+
+    const size = res * scale;
+    if (!canvas) {
+      canvas = document.createElement('canvas');
+    }
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, size, size);
+
+    switch (type) {
+      case 'humanoid': drawHumanoid(ctx, seed, palette, size, state); break;
+      case 'blob':     drawBlob(ctx, seed, palette, size); break;
+      case 'animal':   drawAnimal(ctx, seed, palette, size, variant); break;
+      case 'item':     drawItem(ctx, seed, palette, size, variant); break;
+      case 'tile':     drawTile(ctx, seed, palette, size, variant); break;
+      case 'icon':     drawIcon(ctx, seed, palette, size, variant); break;
+      case 'tree':     drawTree(ctx, seed, palette, size, variant); break;
+      case 'building': drawBuilding(ctx, seed, palette, size, variant); break;
+      default:         drawBlob(ctx, seed, palette, size);
+    }
+    return canvas;
+  }
+
+  /* ── Resolve API: use real PixelForge if loaded ───── */
+  const PF = (typeof PixelForge !== 'undefined' && PixelForge.generate)
+    ? PixelForge
+    : { generate: fallbackGenerate };
+
+  /* ══════════════════════════════════════════════════
+     DEMO SETUP
+  ══════════════════════════════════════════════════ */
+
+  function makeCard(spec, displayW, displayH, labelTitle, labelSub) {
+    const card = document.createElement('div');
+    card.className = 'card';
+
+    const cvs = document.createElement('canvas');
+    cvs.style.width  = displayW + 'px';
+    cvs.style.height = displayH + 'px';
+    cvs.style.imageRendering = 'pixelated';
+
+    PF.generate(spec, cvs);
+
+    const lbl = document.createElement('div');
+    lbl.className = 'label';
+    lbl.innerHTML = `<strong>${labelTitle}</strong>${labelSub}`;
+
+    card.appendChild(cvs);
+    card.appendChild(lbl);
+    return card;
+  }
+
+  // Characters
+  const chars = [
+    { spec: { type:'blob',     seed:1,  palette:'retro',    res:16, scale:4 }, label:['blob','seed:1'] },
+    { spec: { type:'humanoid', seed:42, palette:'retro',    res:16, scale:4, variant:'male',   state:'idle'   }, label:['humanoid','male · retro'] },
+    { spec: { type:'humanoid', seed:7,  palette:'fantasy',  res:16, scale:4, variant:'female', state:'idle'   }, label:['humanoid','female · fantasy'] },
+    { spec: { type:'humanoid', seed:99, palette:'cyberpunk',res:16, scale:4, variant:'child',  state:'idle'   }, label:['humanoid','child · cyberpunk'] },
+  ];
+
+  const animals = [
+    { spec: { type:'animal', variant:'cat',  seed:5, palette:'pastel',  res:16, scale:4 }, label:['animal','cat'] },
+    { spec: { type:'animal', variant:'bird', seed:3, palette:'fantasy', res:16, scale:4 }, label:['animal','bird'] },
+  ];
+
+  const items = [
+    { spec: { type:'item', variant:'sword', seed:0, palette:'retro',    res:16, scale:4 }, label:['item','sword'] },
+    { spec: { type:'item', variant:'coin',  seed:0, palette:'fantasy',  res:16, scale:4 }, label:['item','coin'] },
+    { spec: { type:'item', variant:'heart', seed:0, palette:'retro',    res:16, scale:4 }, label:['item','heart'] },
+  ];
+
+  const tilesIcons = [
+    { spec: { type:'tile', variant:'grass', seed:1, palette:'fantasy',  res:8, scale:4 }, label:['tile','grass'], size:32 },
+    { spec: { type:'tile', variant:'stone', seed:2, palette:'retro',    res:8, scale:4 }, label:['tile','stone'], size:32 },
+    { spec: { type:'tile', variant:'water', seed:3, palette:'fantasy',  res:8, scale:4 }, label:['tile','water'], size:32 },
+    { spec: { type:'icon', variant:'heart', seed:0, palette:'retro',    res:8, scale:4 }, label:['icon','heart'], size:32 },
+    { spec: { type:'icon', variant:'star',  seed:0, palette:'retro',    res:8, scale:4 }, label:['icon','star'],  size:32 },
+  ];
+
+  const env = [
+    { spec: { type:'tree',     variant:'oak',   seed:10, palette:'fantasy', res:16, scale:4 }, label:['tree','oak'] },
+    { spec: { type:'tree',     variant:'pine',  seed:11, palette:'fantasy', res:16, scale:4 }, label:['tree','pine'] },
+    { spec: { type:'building', variant:'house', seed:20, palette:'retro',   res:16, scale:4 }, label:['building','house'] },
+    { spec: { type:'building', variant:'tower', seed:21, palette:'fantasy', res:16, scale:4 }, label:['building','tower'] },
+  ];
+
+  function populateGrid(gridId, items, defaultSize) {
+    const grid = document.getElementById(gridId);
+    items.forEach(({ spec, label, size }) => {
+      const s = size || defaultSize || 64;
+      grid.appendChild(makeCard(spec, s, s, label[0], label[1] ? `<br>${label[1]}` : ''));
+    });
+  }
+
+  populateGrid('grid-chars',   chars,     64);
+  populateGrid('grid-animals', animals,   64);
+  populateGrid('grid-items',   items,     64);
+  populateGrid('grid-tiles',   tilesIcons);
+  populateGrid('grid-env',     env,       64);
+
+  /* ══════════════════════════════════════════════════
+     ANIMATION LOOP — humanoid walk cycle
+  ══════════════════════════════════════════════════ */
+
+  const walkCanvas = document.getElementById('walk-canvas');
+  const statusEl   = document.getElementById('anim-status');
+  const buttons    = { walk: 'btn-walk', idle: 'btn-idle', attack: 'btn-atk' };
+
+  const walkSpec = { type: 'humanoid', seed: 42, palette: 'retro', res: 16, scale: 4, variant: 'male' };
+
+  const STATES = {
+    walk:   { frames: ['walk1','walk2'],   interval: 200 },
+    idle:   { frames: ['idle'],            interval: 600 },
+    attack: { frames: ['attack','idle'],   interval: 120 },
+  };
+
+  let animState  = 'walk';
+  let frameIdx   = 0;
+  let lastTime   = 0;
+
+  function setAnimState(state) {
+    animState = state;
+    frameIdx  = 0;
+    lastTime  = 0;
+    Object.entries(buttons).forEach(([s, id]) => {
+      document.getElementById(id).classList.toggle('active', s === state);
+    });
+  }
+
+  function animLoop(ts) {
+    const cfg = STATES[animState];
+    if (ts - lastTime > cfg.interval) {
+      lastTime  = ts;
+      const frame = cfg.frames[frameIdx % cfg.frames.length];
+      frameIdx++;
+      PF.generate({ ...walkSpec, state: frame }, walkCanvas);
+      walkCanvas.style.width  = '96px';
+      walkCanvas.style.height = '96px';
+      statusEl.textContent = `state: ${animState} — frame: ${frame}`;
+    }
+    requestAnimationFrame(animLoop);
+  }
+
+  requestAnimationFrame(animLoop);
+  </script>
+</body>
+</html>
